@@ -1,0 +1,1293 @@
+{
+  "name": "AI Social Post Automation (sanitized template)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -80
+      ],
+      "id": "582eecb3-477e-40b1-889a-a4b5bd0e8cea",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -720,
+        100
+      ],
+      "name": "Schedule Trigger (daily 09:00)",
+      "id": "bee1dbbc-ba4a-446f-a727-3741502405c2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31bd5bdb-689c-429c-a107-b64956f8f9c4",
+              "name": "telegramChatId",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "ea3cf15b-44d6-43b2-bd6a-9ae3a93580ad",
+              "name": "platform",
+              "value": "Facebook Page",
+              "type": "string"
+            },
+            {
+              "id": "1fa056b2-2857-4a70-a4f2-d6c481affbaf",
+              "name": "facebookPageId",
+              "value": "YOUR_FACEBOOK_PAGE_ID",
+              "type": "string"
+            },
+            {
+              "id": "dc6a2545-6c01-4bbb-a75f-df785beaa3eb",
+              "name": "graphVersion",
+              "value": "v25.0",
+              "type": "string"
+            },
+            {
+              "id": "7ca752a7-c65e-4207-aee0-9e4bf2241f83",
+              "name": "cloudflareAccountId",
+              "value": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+              "type": "string"
+            },
+            {
+              "id": "04339bfe-71ab-412c-b8a7-3c0a9913ad97",
+              "name": "imageWidth",
+              "value": 1024,
+              "type": "number"
+            },
+            {
+              "id": "dd8ceaf2-0fa4-47d3-aa74-48eb4acee031",
+              "name": "imageHeight",
+              "value": 1024,
+              "type": "number"
+            },
+            {
+              "id": "d6ce6c4f-5217-4101-bd6b-d347a516c699",
+              "name": "maxRetries",
+              "value": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -500,
+        0
+      ],
+      "name": "Config",
+      "id": "69516fd4-3fc3-4359-b139-7c45299538c4"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Published Posts"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -280,
+        0
+      ],
+      "name": "Get Past Topics",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "googleSheetsOAuth2Api (your credential)"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "id": "4baac102-2fa3-4fbd-9043-1a4364d6cbfc"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collapse every previously published topic into one bullet list for the prompts.\nconst topics = $input.all()\n  .map(i => (i.json.topic || '').toString().trim())\n  .filter(Boolean);\nreturn [{ json: {\n  pastCount: topics.length,\n  pastTopics: topics.length ? topics.map(t => '- ' + t).join('\\n') : '(none yet)'\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -60,
+        0
+      ],
+      "name": "Build Topic List",
+      "id": "c3b21b51-d61e-49bc-bb83-25c388dc38a0"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.toFormat('cccc, d LLLL yyyy') }}.\nPlatform: {{ $('Config').first().json.platform }}.\n\nTopics already published (never repeat or closely rephrase any of them):\n{{ $('Build Topic List').first().json.pastTopics }}\n\nUse the search tool to find 6-8 fresh, verifiable post topics. Return only the topic titles, one per line.",
+        "options": {
+          "systemMessage": "You are a content strategist for a professional social media page about AI automation (n8n, Make, Zapier, Airtable, Slack, AI agents) and practical lessons from real events in technology, AI, cybersecurity, business and productivity.\n\nTask: propose 6-8 fresh post topics, grounded in real, current, verifiable developments or well-documented use cases. Use the search tool.\n\nRules:\n- Practical and specific. No generic \"top 10 AI tools\" ideas.\n- Each topic must be explainable in one short post.\n- Never repeat or closely rephrase a topic from the \"already published\" list.\n- Do not invent incidents, statistics or quotes.\n\nOutput: only the topic titles, one per line, max 10 words each. No numbering, no commentary."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        0
+      ],
+      "id": "f222fe75-24f6-4519-b50b-af681083f231",
+      "name": "Topic Generator",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Platform: {{ $('Config').first().json.platform }}\n\nTopic ideas:\n{{ $json.output }}\n\nAlready published (never pick these or close variants):\n{{ $('Build Topic List').first().json.pastTopics }}\n\nPick the best remaining topic, verify facts with the search tool, and write the post in the exact output format. If every idea is already published, output exactly: NO_NEW_TOPIC",
+        "options": {
+          "systemMessage": "You are a social media content writer for a professional page.\n\nYou receive the target platform, a list of topic ideas, and a list of already-published topics.\n\nSteps:\n1. Choose the single best topic that is NOT already published (or a close variant of one). Prefer practical, actionable, beginner-friendly topics with a clear example use case that can be explained in one post.\n2. Verify factual claims with the search tool. Never invent statistics, quotes, company names or incidents. If a topic cannot be verified, pick a practical how-to or use-case topic instead.\n3. Write the post.\n\nPost requirements:\n- Tone: simple English, professional, friendly, confident, not overhyped.\n- Structure: Hook (1-2 lines), Body (3-6 short bullets or short paragraphs), CTA question at the end.\n- 3-5 relevant hashtags, 180-220 words, emojis used naturally.\n- No labels such as \"Selected topic\", \"Hook:\" or \"Body:\".\n\nOUTPUT FORMAT (exact, nothing before or after):\nTOPIC: <topic title, max 10 words>\nPOST:\n<the full post>\n\nIf every idea is already published, output exactly: NO_NEW_TOPIC"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        380,
+        0
+      ],
+      "id": "aa465889-6041-4a2a-9deb-5ae878bc91cd",
+      "name": "Description Writer",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn the writer's text into structured fields and validate it.\nconst raw = ($input.first().json.output || '').toString().trim();\nconst m = raw.match(/^TOPIC:\\s*(.+?)\\s*\\r?\\n+\\s*POST:\\s*([\\s\\S]+)$/i);\nif (!m) {\n  return [{ json: { valid: false, reason: raw === 'NO_NEW_TOPIC' ? 'no_new_topic' : 'bad_format', raw } }];\n}\nconst topic = m[1].trim();\nconst post = m[2].trim();\nconst valid = topic.length > 3 && post.length > 80;\nreturn [{ json: { valid, topic, post, reason: valid ? '' : 'too_short' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "name": "Parse Post",
+      "id": "f69df6e8-14d7-41b8-9ddb-470bea064aec"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1ecaa9d9-210e-47bc-8c63-3a91a1f79e71",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        820,
+        0
+      ],
+      "name": "Is Valid Post?",
+      "id": "9ac7e3ac-b0ec-43ea-9885-478b80734708"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        280
+      ],
+      "id": "45438dd4-7dfd-4e5b-8641-662bb6fc0053",
+      "name": "OpenAI Chat Model (Writer)",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "openAiApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-nano"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1500,
+        280
+      ],
+      "id": "4ae1395e-09cc-46f8-89fe-ed06742b14d4",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "openAiApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search the web for current news, real incidents and well-documented automation use cases. Input: a short search query.",
+        "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', `A short web search query`, 'string') }}",
+        "options": {}
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavilyTool",
+      "typeVersion": 1,
+      "position": [
+        380,
+        300
+      ],
+      "id": "cd2dc6b1-5f73-4e81-a6ee-a06fdd8d4a8b",
+      "name": "Search in Tavily",
+      "credentials": {
+        "tavilyApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "tavilyApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Verify a factual claim or find a source for a topic. Input: a short search query.",
+        "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', `A short web search query to verify a claim`, 'string') }}",
+        "options": {}
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavilyTool",
+      "typeVersion": 1,
+      "position": [
+        540,
+        300
+      ],
+      "id": "9ebef81e-e610-4590-854a-1e7bc6d1c9df",
+      "name": "Search in Tavily (fact check)",
+      "credentials": {
+        "tavilyApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "tavilyApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c18a2c8-64e1-4765-b5d4-2b895f946785",
+              "leftValue": "={{ $runIndex }}",
+              "rightValue": "={{ $('Config').first().json.maxRetries }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        260
+      ],
+      "name": "Retry Guard: Topic",
+      "id": "e971720e-b71c-47a4-9ffc-d3133e3fd32e"
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "text": "=⚠️ Post automation stopped after {{ $('Config').first().json.maxRetries }} attempts without an approved post.\nLast reason: {{ $('Parse Post').last().json.reason || 'rejected by reviewer' }}\nExecution: {{ $execution.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        380
+      ],
+      "name": "Notify: Retries Exhausted",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      },
+      "id": "5521d2e2-47d7-4bf3-8e5f-fa2f7ece0d4e"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "message": "=📝 New post for review\n\nTopic: {{ $json.topic }}\n\n{{ $json.post }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve",
+            "disapproveLabel": "❌ Reject"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1060,
+        -100
+      ],
+      "id": "df924939-344f-4e95-8a58-7e6e9816df5f",
+      "name": "Ask: Approve Post",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "223deaed-2891-439a-beca-cd1ef45891e4",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        -100
+      ],
+      "name": "Post Approved?",
+      "id": "37de3c3f-d5c4-40fa-95c9-d57cddcf184e"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Social media post:\n{{ $('Parse Post').last().json.post }}",
+        "options": {
+          "systemMessage": "You are a visual art director writing prompts for the Flux Schnell image model.\n\nInput: a social media post. Output: ONE image prompt, plain text, max 80 words, nothing else (no headings, lists, quotes or explanations).\n\nThe image must tell the story visually, without relying on text:\n- Subject (who/what), setting/background, and a visual metaphor for the post's idea (flow lines, connected nodes, conveyor belt, dominoes, linked blocks).\n- Subtle generic UI shapes (chat bubble, database grid, notification badge) with no readable text.\n- Composition/camera, lighting and colour mood.\n- Choose the single best style for this post: clean modern tech illustration, 3D character render, animated-illustration frame, or cinematic futuristic scene.\n\nRules: no logos or brand marks; no text, letters or gibberish lettering inside the image; no photorealistic depiction of real people or real events; friendly, professional characters; square 1:1 composition. Flux does not use negative prompts, so describe only what should be present."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1500,
+        -100
+      ],
+      "id": "00cf697e-a3d6-4314-9c7a-82e5fc50c994",
+      "name": "Image Prompt",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.cloudflare.com/client/v4/accounts/{{ $('Config').first().json.cloudflareAccountId }}/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ prompt: $('Image Prompt').last().json.output.toString().slice(0, 2000), seed: Math.floor(Math.random() * 100000000), width: Number($('Config').first().json.imageWidth), height: Number($('Config').first().json.imageHeight), steps: 4 }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        -100
+      ],
+      "id": "f1cbcd30-dfe7-4896-bc64-e2c8b34fc397",
+      "name": "Generate Image (Flux)",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "httpBearerAuth (your credential)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "text": "=⚠️ Image generation failed. The approved post was NOT published.\nError: {{ $json.error?.message ?? 'unknown' }}\nExecution: {{ $execution.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1720,
+        260
+      ],
+      "name": "Notify: Image Failed",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      },
+      "id": "96cf83d4-743c-426f-8842-77be0937ac8f"
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "result.image",
+        "options": {
+          "fileName": "post-image.jpg",
+          "mimeType": "image/jpeg"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1940,
+        -100
+      ],
+      "id": "9c4ef59f-66ea-41b2-be29-cb933cfe847d",
+      "name": "Image to File"
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        -100
+      ],
+      "id": "b3260f5d-9880-4f8f-bd3a-3bc7917b0a7f",
+      "name": "Send Photo",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "message": "Is this photo OK?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve",
+            "disapproveLabel": "❌ Reject"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2380,
+        -100
+      ],
+      "id": "377d5776-ecc1-4534-9b80-f3cb0c0c9c00",
+      "name": "Ask: Approve Photo",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b755b3cb-c08c-414b-9723-b3b3159352c7",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        -100
+      ],
+      "name": "Photo Approved?",
+      "id": "e03bedbd-cb09-440e-bb10-923b9f873c3c"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a8a21d8e-a256-476b-b8a0-833f4b744a57",
+              "leftValue": "={{ $runIndex }}",
+              "rightValue": "={{ $('Config').first().json.maxRetries }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        260
+      ],
+      "name": "Retry Guard: Image",
+      "id": "ed84d324-9556-4ba6-816d-4947f7907002"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f2875b57-c38d-423b-8d38-3c05a8d02408",
+              "name": "imageBase64",
+              "value": "={{ $('Generate Image (Flux)').last().json.result.image }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2820,
+        -100
+      ],
+      "name": "Rebuild Image Data",
+      "id": "7461ded5-d91b-4ac9-b46f-39252d5af3c1"
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "imageBase64",
+        "options": {
+          "fileName": "post-image.jpg",
+          "mimeType": "image/jpeg"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        -100
+      ],
+      "name": "Rebuild Image File",
+      "id": "13b19a20-242b-473a-b0e1-d3bf976ce429"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $('Config').first().json.graphVersion }}/{{ $('Config').first().json.facebookPageId }}/photos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message",
+              "value": "={{ $('Parse Post').last().json.post }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "source",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3260,
+        -100
+      ],
+      "name": "Post to Facebook",
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "facebookGraphApi (your credential)"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false,
+      "id": "2b8c30de-bee9-4b18-a6f4-28ff67deeeb6"
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "text": "=⚠️ Publishing to {{ $('Config').first().json.platform }} failed. Nothing was logged.\nError: {{ $json.error?.message ?? 'unknown' }}\nExecution: {{ $execution.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3260,
+        260
+      ],
+      "name": "Notify: Publish Failed",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      },
+      "id": "8dc6a666-d2b0-4ee9-87f9-a99bb731a310"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id",
+          "cachedResultName": "Published Posts"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "topic": "={{ $('Parse Post').last().json.topic }}",
+            "Description ": "={{ $('Parse Post').last().json.post }}",
+            "posted_at": "={{ $now.toISO() }}",
+            "post_id": "={{ $('Post to Facebook').last().json.post_id || $('Post to Facebook').last().json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description ",
+              "displayName": "Description ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "post_id",
+              "displayName": "post_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3480,
+        -100
+      ],
+      "id": "1851feeb-3ae6-4283-aea3-0229afb8b351",
+      "name": "Log to Sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "googleSheetsOAuth2Api (your credential)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $('Config').first().json.telegramChatId }}",
+        "text": "=✅ Published to {{ $('Config').first().json.platform }}.\nTopic: {{ $('Parse Post').last().json.topic }}\nPost ID: {{ $('Post to Facebook').last().json.post_id || $('Post to Facebook').last().json.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3700,
+        -100
+      ],
+      "name": "Notify: Posted",
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "telegramApi (your credential)"
+        }
+      },
+      "id": "4a22247f-6e98-45de-9619-16298300fdf1"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Topic & post generation\nSchedule/manual → read past topics → research agent → writer agent → parse & validate",
+        "height": 700,
+        "width": 1700,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -220
+      ],
+      "name": "Sticky: 1 · Topic & post generation",
+      "id": "3fcf50f8-b28d-4c4b-afcf-ea2f9f4e45d9"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Human approval + image\nTelegram approve/reject (text), Flux image via Cloudflare, Telegram approve/reject (photo). Rejections retry up to maxRetries.",
+        "height": 700,
+        "width": 1640,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        -220
+      ],
+      "name": "Sticky: 2 · Human approval + image",
+      "id": "48653ea4-72de-42b6-803d-9172906b9532"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Publish & log\nRebuild image → Facebook Page → log to Sheet → Telegram confirmation. Failures notify you; no retry on publish (not idempotent).",
+        "height": 700,
+        "width": 1160,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2780,
+        -220
+      ],
+      "name": "Sticky: 3 · Publish & log",
+      "id": "7800cb63-903e-40b1-8fb5-619111f412ec"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (daily 09:00)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Get Past Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Past Topics": {
+      "main": [
+        [
+          {
+            "node": "Build Topic List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Topic List": {
+      "main": [
+        [
+          {
+            "node": "Topic Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Topic Generator": {
+      "main": [
+        [
+          {
+            "node": "Description Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Description Writer": {
+      "main": [
+        [
+          {
+            "node": "Parse Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Post": {
+      "main": [
+        [
+          {
+            "node": "Is Valid Post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid Post?": {
+      "main": [
+        [
+          {
+            "node": "Ask: Approve Post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Guard: Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Guard: Topic": {
+      "main": [
+        [
+          {
+            "node": "Topic Generator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify: Retries Exhausted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask: Approve Post": {
+      "main": [
+        [
+          {
+            "node": "Post Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Approved?": {
+      "main": [
+        [
+          {
+            "node": "Image Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Guard: Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate Image (Flux)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image (Flux)": {
+      "main": [
+        [
+          {
+            "node": "Image to File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify: Image Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image to File": {
+      "main": [
+        [
+          {
+            "node": "Send Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Photo": {
+      "main": [
+        [
+          {
+            "node": "Ask: Approve Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask: Approve Photo": {
+      "main": [
+        [
+          {
+            "node": "Photo Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo Approved?": {
+      "main": [
+        [
+          {
+            "node": "Rebuild Image Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry Guard: Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Guard: Image": {
+      "main": [
+        [
+          {
+            "node": "Image Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify: Retries Exhausted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rebuild Image Data": {
+      "main": [
+        [
+          {
+            "node": "Rebuild Image File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rebuild Image File": {
+      "main": [
+        [
+          {
+            "node": "Post to Facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Facebook": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify: Publish Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Notify: Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Writer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Topic Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Description Writer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Image Prompt",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search in Tavily": {
+      "ai_tool": [
+        [
+          {
+            "node": "Topic Generator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search in Tavily (fact check)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Description Writer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Dhaka",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
