@@ -3,7 +3,9 @@
 > An n8n workflow that researches fresh topics, writes a ready-to-publish post, generates an image, asks you to approve both on Telegram, then publishes to a Facebook Page and logs it. Nothing goes live without a human tapping **Approve**.
 
 ![n8n](https://img.shields.io/badge/built%20with-n8n-ea4b71) ![LLM](https://img.shields.io/badge/LLM-OpenAI%20GPT--4.1-412991) ![Images](https://img.shields.io/badge/images-Flux%20Schnell%20(Cloudflare)-f38020) ![Approval](https://img.shields.io/badge/approval-Telegram-26a5e4)
+## Workflow Overview
 
+![n8n Workflow](screenshots/Workflow.png)
 ---
 
 ## 1. TL;DR
@@ -208,14 +210,6 @@ One tab, with these header names in row 1:
 
 ---
 
-## 6. Repository Layout
+## Sample Output
 
-```
-/
-├── post-automation.sanitized.json   # safe-to-share template (placeholders only)
-├── README.md
-├── CHANGES.md                       # what was fixed vs. the original and why
-└── screenshots/                     # canvas, Telegram approval, Facebook result, sheet
-```
-
-*Keep your working export (with real IDs) out of the public repo.*
+![Sample Post](screenshots/Sample%20Post.png)
